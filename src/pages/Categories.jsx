@@ -42,10 +42,10 @@ export default function Categories() {
 
   return (
     <MainLayout>
-      <div className="p-8 text-white min-h-screen bg-[#0b1220]">
-        <div className="max-w-6xl mx-auto">
+      <div className="p-8 text-white min-h-screen bg-panel">
+        <div className="w-full mx-auto">
           <h1 className="text-3xl font-bold mb-2">📂 {t.modal.category}</h1>
-          <p className="text-gray-400 mb-8">Manage your expense categories</p>
+          <p className="text-gray-400 mb-8">{t.pages.categoriesSubtitle}</p>
 
           {/* ADD CATEGORY */}
           <div className="bg-white/5 border border-white/10 rounded-2xl p-6 mb-6">
@@ -60,7 +60,7 @@ export default function Categories() {
               />
               <button
                 onClick={addCategory}
-                className="bg-gradient-to-r from-emerald-400 to-cyan-500 px-6 py-3 rounded-xl font-medium"
+                className="bg-gradient-to-r from-accent-orange to-accent-deep px-6 py-3 rounded-xl font-medium border border-white/10"
               >
                 {t.buttons.add}
               </button>
@@ -69,7 +69,7 @@ export default function Categories() {
 
           {/* CATEGORIES LIST */}
           <div className="bg-white/5 border border-white/10 rounded-2xl p-6">
-            <h2 className="text-xl font-bold mb-4">All Categories</h2>
+            <h2 className="text-xl font-bold mb-4">{t.categoriesPage.allCategories}</h2>
             <div className="space-y-3">
               {categories.map((cat) => (
                 <div
@@ -78,11 +78,11 @@ export default function Categories() {
                 >
                   <div>
                     <p className="font-semibold">{cat}</p>
-                    <p className="text-gray-400 text-sm">Total spent: {getCategorySum(cat)} €</p>
+                    <p className="text-gray-400 text-sm">{t.categoriesPage.totalSpent}: {getCategorySum(cat)} €</p>
                   </div>
                   <button
                     onClick={() => deleteCategory(cat)}
-                    className="text-gray-500 hover:text-red-400 text-2xl"
+                    className="text-gray-500 hover:text-red-400 bg-white/5 rounded-full p-2 transition hover:bg-red-500/10"
                   >
                     ✕
                   </button>

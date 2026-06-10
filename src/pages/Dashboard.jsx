@@ -13,6 +13,10 @@ import {
 
 import { useEffect, useState } from "react";
 import MainLayout from "../layouts/MainLayout";
+import flagEn from "../assets/flags/en.svg";
+import flagRu from "../assets/flags/ru.svg";
+import flagUk from "../assets/flags/uk.svg";
+import flagRo from "../assets/flags/ro.svg";
 import { transactions as initialData } from "../data/mock";
 import { translations } from "../data/translations";
 
@@ -59,6 +63,7 @@ export default function Dashboard() {
 
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
+  const [period, setPeriod] = useState("7");
 
   const [newCategory, setNewCategory] = useState("");
 
@@ -239,8 +244,33 @@ export default function Dashboard() {
       );
     });
 
+  const periodOptions = [
+    { key: "1", label: t.periods["1"], days: 1 },
+    { key: "3", label: t.periods["3"], days: 3 },
+    { key: "7", label: t.periods["7"], days: 7 },
+    { key: "30", label: t.periods["30"], days: 30 },
+    { key: "365", label: t.periods["365"], days: 365 },
+  ];
+
+  const now = new Date();
+  const rangeStart = new Date(now);
+  rangeStart.setHours(0, 0, 0, 0);
+  rangeStart.setDate(rangeStart.getDate() - Number(period) + 1);
+
+  const periodTransactions = transactions.filter((t) => {
+    const date = new Date(t.date);
+    return !isNaN(date) && date >= rangeStart;
+  });
+
+  const previousBalance = transactions
+    .filter((t) => {
+      const date = new Date(t.date);
+      return !isNaN(date) && date < rangeStart;
+    })
+    .reduce((sum, t) => sum + (t.type === "income" ? Number(t.amount) : -Number(t.amount)), 0);
+
   const pieData = Object.entries(
-    transactions
+    periodTransactions
       .filter((t) => t.type === "expense")
       .reduce((acc, t) => {
         acc[t.category] = (acc[t.category] || 0) + Number(t.amount);
@@ -250,24 +280,28 @@ export default function Dashboard() {
 
   const COLORS = ["#38bdf8", "#f97316", "#ef4444", "#22c55e", "#a855f7"];
 
-  let running = 0;
-
-  const sorted = [...transactions].sort(
+  const sortedPeriod = [...periodTransactions].sort(
     (a, b) => new Date(a.date) - new Date(b.date)
   );
 
-  const lineData = sorted.map((t) => {
+  let running = previousBalance;
+
+  const lineData = sortedPeriod.reduce((acc, t) => {
     running += t.type === "income" ? Number(t.amount) : -Number(t.amount);
-    return {
-      date: t.date || "—",
-      balance: running,
-    };
-  });
+    const date = t.date || "—";
+    const last = acc[acc.length - 1];
+    if (last && last.date === date) {
+      last.balance = running;
+    } else {
+      acc.push({ date, balance: running });
+    }
+    return acc;
+  }, []);
 
   return (
     <MainLayout>
-      <div className="p-8 text-white min-h-screen bg-[#0b1220]">
-        <div className="max-w-6xl mx-auto space-y-6 text-left">
+      <div className="p-8 text-white min-h-screen bg-panel">
+        <div className="w-full mx-auto space-y-6 text-left">
 
           {/* HEADER */}
           <div className="flex justify-between items-start">
@@ -282,63 +316,50 @@ export default function Dashboard() {
               {/* LANGUAGE SELECTOR MENU */}
               <div className="relative">
                 <button
-                  onClick={() => setShowLanguageMenu(!showLanguageMenu)}
-                  className="bg-white/5 border border-white/10 px-4 py-2 rounded-xl flex items-center gap-2 hover:bg-white/10 transition"
+                  onClick={() => {
+                    setShowLanguageMenu(!showLanguageMenu);
+                    setShowProfile(false);
+                    setCatOpen(false);
+                  }}
+                  className="bg-white/5 border border-white/10 px-3 py-2 rounded-xl flex items-center gap-2 hover:bg-white/10 transition"
                 >
-                  <span className="text-xl">
-                    {language === "en" && "🇬🇧"}
-                    {language === "ru" && "🇷🇺"}
-                    {language === "uk" && "🇺🇦"}
-                    {language === "ro" && "🇷🇴"}
-                  </span>
+                  <img src={language === "en" ? flagEn : language === "ru" ? flagRu : language === "uk" ? flagUk : flagRo} alt="flag" className="w-5 h-5 rounded-sm" />
                   <span className={`transition ${showLanguageMenu ? "rotate-180" : ""}`}>▾</span>
                 </button>
 
                 {showLanguageMenu && (
-                  <div className="absolute right-0 mt-2 bg-[#0b1220] border border-white/10 rounded-xl shadow-lg z-50 w-40">
+                  <div className="absolute right-0 mt-2 bg-[#0b1220] border border-white/10 rounded-none !rounded-none shadow-lg z-50 w-44 overflow-hidden" style={{ borderRadius: 0 }}>
                     <button
-                      onClick={() => {
-                        setLanguage("en");
-                        setShowLanguageMenu(false);
-                      }}
-                      className={`w-full text-left px-4 py-2 flex items-center gap-2 hover:bg-white/5 ${
-                        language === "en" ? "bg-blue-500/20 border-b border-blue-400" : "border-b border-white/10"
-                      }`}
+                      onClick={() => { setLanguage("en"); setShowLanguageMenu(false); }}
+                      className={`w-full text-left px-3 py-2 flex items-center gap-3 hover:bg-white/5 rounded-none !rounded-none ${language === "en" ? "bg-blue-500/20" : ""}`}
+                      style={{ borderRadius: 0 }}
                     >
-                      🇬🇧 English
+                      <img src={flagEn} alt="en" className="w-5 h-5 rounded-none" />
+                      <span className="ml-1">English</span>
                     </button>
                     <button
-                      onClick={() => {
-                        setLanguage("ru");
-                        setShowLanguageMenu(false);
-                      }}
-                      className={`w-full text-left px-4 py-2 flex items-center gap-2 hover:bg-white/5 ${
-                        language === "ru" ? "bg-blue-500/20 border-b border-blue-400" : "border-b border-white/10"
-                      }`}
+                      onClick={() => { setLanguage("ru"); setShowLanguageMenu(false); }}
+                      className={`w-full text-left px-3 py-2 flex items-center gap-3 hover:bg-white/5 rounded-none !rounded-none ${language === "ru" ? "bg-blue-500/20" : ""}`}
+                      style={{ borderRadius: 0 }}
                     >
-                      🇷🇺 Русский
+                      <img src={flagRu} alt="ru" className="w-5 h-5 rounded-none" />
+                      <span className="ml-1">Русский</span>
                     </button>
                     <button
-                      onClick={() => {
-                        setLanguage("uk");
-                        setShowLanguageMenu(false);
-                      }}
-                      className={`w-full text-left px-4 py-2 flex items-center gap-2 hover:bg-white/5 ${
-                        language === "uk" ? "bg-blue-500/20 border-b border-blue-400" : "border-b border-white/10"
-                      }`}
+                      onClick={() => { setLanguage("uk"); setShowLanguageMenu(false); }}
+                      className={`w-full text-left px-3 py-2 flex items-center gap-3 hover:bg-white/5 rounded-none !rounded-none ${language === "uk" ? "bg-blue-500/20" : ""}`}
+                      style={{ borderRadius: 0 }}
                     >
-                      🇺🇦 Українська
+                      <img src={flagUk} alt="uk" className="w-5 h-5 rounded-none" />
+                      <span className="ml-1">Українська</span>
                     </button>
                     <button
-                      onClick={() => {
-                        setLanguage("ro");
-                        setShowLanguageMenu(false);
-                      }}
-                      className={`w-full text-left px-4 py-2 flex items-center gap-2 hover:bg-white/5 ${
-                        language === "ro" ? "bg-blue-500/20" : ""
-                      }`}
+                      onClick={() => { setLanguage("ro"); setShowLanguageMenu(false); }}
+                      className={`w-full text-left px-3 py-2 flex items-center gap-3 hover:bg-white/5 rounded-none !rounded-none ${language === "ro" ? "bg-blue-500/20" : ""}`}
+                      style={{ borderRadius: 0 }}
                     >
-                      🇷🇴 Română
+                      <img src={flagRo} alt="ro" className="w-5 h-5 rounded-none" />
+                      <span className="ml-1">Română</span>
                     </button>
                   </div>
                 )}
@@ -347,15 +368,25 @@ export default function Dashboard() {
               {currentUser ? (
                 <div className="relative">
                   <button
-                    onClick={() => setShowProfile(!showProfile)}
-                    className="bg-gradient-to-r from-purple-500 to-pink-500 px-4 py-2 rounded-xl flex items-center gap-2"
+                    type="button"
+                    onClick={() => {
+                      setShowProfile(!showProfile);
+                      setShowLanguageMenu(false);
+                      setCatOpen(false);
+                    }}
+                    className="inline-flex items-center justify-center gap-3 min-h-[52px] px-6 py-3 bg-gradient-to-r from-purple-500 to-pink-500 border border-white/10 rounded-2xl whitespace-nowrap"
                   >
-                    👤 {currentUser.name}
+                    {currentUser.photo ? (
+                      <img src={currentUser.photo} alt={currentUser.name} className="w-8 h-8 rounded-full object-cover border border-white/20" />
+                    ) : (
+                      <span className="text-xl">👤</span>
+                    )}
+                    <span className="font-medium">{currentUser.name}</span>
                     <span className={`transition ${showProfile ? "rotate-180" : ""}`}>▾</span>
                   </button>
 
                   {showProfile && (
-                    <div className="absolute right-0 mt-2 bg-[#0b1220] border border-white/10 rounded-xl shadow-lg z-50 w-48">
+                    <div className="absolute right-0 mt-2 bg-[#0b1220] border border-white/10 rounded-2xl shadow-lg z-50 w-48 overflow-hidden">
                       <div className="p-4 border-b border-white/10">
                         <p className="text-sm text-gray-400">{t.profile.title}</p>
                         <p className="font-semibold">{currentUser.name} {currentUser.surname}</p>
@@ -363,13 +394,15 @@ export default function Dashboard() {
                       </div>
                       <button
                         onClick={openEditProfile}
-                        className="w-full text-left px-4 py-2 text-cyan-400 hover:bg-white/5 border-b border-white/10"
+                        className="w-full text-left px-4 py-2 text-cyan-400 bg-white/5 rounded-none border-b border-white/10 hover:bg-white/10 transition"
+                        style={{ borderRadius: 0 }}
                       >
                         {t.buttons.editProfile}
                       </button>
                       <button
                         onClick={handleLogout}
-                        className="w-full text-left px-4 py-2 text-red-400 hover:bg-white/5"
+                        className="w-full text-left px-4 py-2 text-red-400 bg-white/5 rounded-none hover:bg-white/10 transition"
+                        style={{ borderRadius: 0 }}
                       >
                         {t.buttons.logout}
                       </button>
@@ -378,16 +411,18 @@ export default function Dashboard() {
                 </div>
               ) : (
                 <button
+                  type="button"
                   onClick={() => setIsAuthOpen(true)}
-                  className="bg-gradient-to-r from-purple-500 to-pink-500 px-4 py-2 rounded-xl"
+                  className="inline-flex items-center justify-center gap-2 min-h-[52px] bg-gradient-to-r from-accent-orange to-accent-deep px-6 border border-white/10 rounded-2xl whitespace-nowrap"
                 >
                   {t.buttons.login}
                 </button>
               )}
 
               <button
+                type="button"
                 onClick={() => setIsOpen(true)}
-                className="bg-gradient-to-r from-blue-500 to-cyan-500 px-4 py-2 rounded-xl"
+                className="inline-flex items-center justify-center gap-2 min-h-[52px] bg-gradient-to-r from-accent-orange to-accent-deep px-6 border border-white/10 rounded-2xl whitespace-nowrap"
               >
                 {t.buttons.addTransaction}
               </button>
@@ -395,7 +430,7 @@ export default function Dashboard() {
           </div>
 
           {/* CONTROLS */}
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -414,8 +449,25 @@ export default function Dashboard() {
             ))}
           </div>
 
+          <div className="flex flex-wrap gap-2 items-center">
+            {periodOptions.map((option) => (
+              <button
+                key={option.key}
+                type="button"
+                onClick={() => setPeriod(option.key)}
+                className={`px-3 py-2 rounded-full text-sm font-medium transition duration-200 ease-out border border-white/10 ${
+                  period === option.key
+                    ? "bg-white/10 text-white"
+                    : "bg-white/5 text-gray-300 hover:bg-white/10"
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+
           {/* CARDS */}
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <Card title={t.cards.income} value={`+${income} €`} color="text-green-400" />
             <Card title={t.cards.expenses} value={`-${expenses} €`} color="text-red-400" />
             <Card
@@ -426,7 +478,7 @@ export default function Dashboard() {
           </div>
 
           {/* CHARTS */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
 
             {/* PIE */}
             <div className="bg-white/5 border border-white/10 rounded-2xl p-5">
@@ -499,7 +551,7 @@ export default function Dashboard() {
 
                   <button
                     onClick={() => deleteTransaction(t.id)}
-                    className="text-gray-500 hover:text-red-400"
+                    className="text-gray-500 hover:text-red-400 bg-white/5 p-2 rounded-full transition hover:bg-red-500/10"
                   >
                     ✕
                   </button>
@@ -510,23 +562,24 @@ export default function Dashboard() {
 
           {/* MODAL */}
           {isOpen && (
-            <div className="fixed inset-0 bg-black/80 flex items-center justify-center">
-              <div className="relative bg-[#0b1220] border border-white/10 rounded-2xl p-6 w-96">
+            <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50">
+              <div className="relative bg-slate-950/95 border border-white/10 rounded-3xl p-6 w-full max-w-md sm:w-96 shadow-2xl backdrop-blur-md">
 
                 <button
+                  type="button"
                   onClick={() => setIsOpen(false)}
-                  className="absolute top-3 right-3 text-gray-400 hover:text-red-400"
+                  className="absolute top-3 right-3 text-gray-400 bg-white/5 rounded-full p-2 hover:bg-white/10 transition"
                 >
                   ✕
                 </button>
 
                 <h2 className="text-xl font-bold mb-4">{t.modal.addTransaction}</h2>
 
-                <div className="space-y-3">
+                <div className="space-y-4">
 
                   {/* TYPE */}
                   {/* TYPE TOGGLE */}
-<div className="w-full p-1 bg-white/5 border border-white/10 rounded-xl flex relative">
+<div className="w-full p-1 bg-white/5 border border-white/10 rounded-xl flex relative overflow-hidden">
   
   {/* SLIDER BACKGROUND */}
   <div
@@ -555,28 +608,35 @@ export default function Dashboard() {
   </button>
 </div>
 
-                  <input
-                    name="amount"
-                    placeholder={t.modal.amount}
-                    value={form.amount}
-                    onChange={handleChange}
-                    className="w-full p-2 bg-white/5 rounded-xl"
-                  />
+                  <div>
+                    <label className="text-sm text-gray-400">{t.modal.amount}</label>
+                    <input
+                      name="amount"
+                      placeholder={t.modal.amount}
+                      value={form.amount}
+                      onChange={handleChange}
+                      className="w-full p-3 bg-white/5 border border-white/10 rounded-2xl text-white placeholder-gray-500"
+                    />
+                  </div>
 
                   {/* CUSTOM CATEGORY DROPDOWN */}
                   <div className="relative">
-
+                    <label className="text-sm text-gray-400">{t.modal.category}</label>
                     <button
                       type="button"
-                      onClick={() => setCatOpen(!catOpen)}
-                      className="w-full p-2 bg-white/5 border border-white/10 rounded-xl flex justify-between"
+                      onClick={() => {
+                        setCatOpen(!catOpen);
+                        setShowLanguageMenu(false);
+                        setShowProfile(false);
+                      }}
+                      className="w-full mt-1 p-3 bg-white/5 border border-white/10 rounded-2xl flex justify-between items-center"
                     >
-                      {form.category || t.modal.category}
+                      <span>{form.category || t.modal.category}</span>
                       <span>▾</span>
                     </button>
 
                     {catOpen && (
-                      <div className="absolute mt-2 w-full bg-[#0b1220] border border-white/10 rounded-xl z-50">
+                      <div className="absolute mt-2 w-full bg-panel border border-white/10 rounded-xl z-50">
                         {categories.map((cat) => (
                           <div
                             key={cat}
@@ -584,7 +644,9 @@ export default function Dashboard() {
                               setForm({ ...form, category: cat });
                               setCatOpen(false);
                             }}
-                            className="p-2 hover:bg-white/5 cursor-pointer"
+                            className={`w-full px-3 py-3 cursor-pointer rounded-none bg-white/5 transition duration-150 ${
+                              form.category === cat ? "bg-white/15 text-white" : "hover:bg-white/10"
+                            }`}
                           >
                             {cat}
                           </div>
@@ -595,7 +657,7 @@ export default function Dashboard() {
                             setForm({ ...form, category: "__new" });
                             setCatOpen(false);
                           }}
-                          className="p-2 text-cyan-400 hover:bg-white/5 cursor-pointer"
+                          className="w-full px-3 py-3 rounded-none bg-white/5 text-cyan-400 hover:bg-white/10 cursor-pointer"
                         >
                           {t.modal.addNewCategory}
                         </div>
@@ -605,46 +667,56 @@ export default function Dashboard() {
 
                   {/* NEW CATEGORY INPUT */}
                   {form.category === "__new" && (
-                    <div className="flex gap-2">
-                      <input
-                        value={newCategory}
-                        onChange={(e) => setNewCategory(e.target.value)}
-                        placeholder={t.modal.newCategory}
-                        className="flex-1 p-2 bg-white/5 rounded-xl"
-                      />
+                    <div className="flex gap-2 items-end">
+                      <div className="flex-1">
+                        <label className="text-sm text-gray-400">{t.modal.newCategory}</label>
+                        <input
+                          value={newCategory}
+                          onChange={(e) => setNewCategory(e.target.value)}
+                          placeholder={t.modal.newCategory}
+                          className="w-full mt-1 p-3 bg-white/5 border border-white/10 rounded-2xl text-white placeholder-gray-500"
+                        />
+                      </div>
                       <button
+                        type="button"
                         onClick={() => {
                           if (!newCategory.trim()) return;
                           setCategories([...categories, newCategory]);
                           setForm((prev) => ({ ...prev, category: newCategory }));
                           setNewCategory("");
                         }}
-                        className="bg-cyan-500 px-3 rounded-xl"
+                        className="inline-flex items-center justify-center min-h-[46px] px-4 bg-cyan-500 hover:bg-cyan-400 rounded-2xl transition-all duration-200"
                       >
                         {t.buttons.add}
                       </button>
                     </div>
                   )}
 
-                  <input
-                    name="description"
-                    placeholder={t.modal.description}
-                    value={form.description}
-                    onChange={handleChange}
-                    className="w-full p-2 bg-white/5 rounded-xl"
-                  />
+                  <div>
+                    <label className="text-sm text-gray-400">{t.modal.description}</label>
+                    <input
+                      name="description"
+                      placeholder={t.modal.description}
+                      value={form.description}
+                      onChange={handleChange}
+                      className="w-full mt-1 p-3 bg-white/5 border border-white/10 rounded-2xl text-white placeholder-gray-500"
+                    />
+                  </div>
 
-                  <input
-                    type="date"
-                    name="date"
-                    value={form.date}
-                    onChange={handleChange}
-                    className="w-full p-2 bg-white/5 rounded-xl"
-                  />
+                  <div>
+                    <label className="text-sm text-gray-400">{t.modal.date}</label>
+                    <input
+                      type="date"
+                      name="date"
+                      value={form.date}
+                      onChange={handleChange}
+                      className="w-full mt-1 p-3 bg-white/5 border border-white/10 rounded-2xl text-white"
+                    />
+                  </div>
 
                   <button
                     onClick={addTransaction}
-                    className="w-full bg-gradient-to-r from-emerald-400 to-cyan-500 py-2 rounded-xl"
+                    className="w-full inline-flex items-center justify-center gap-2 min-h-[46px] bg-gradient-to-r from-accent-orange to-accent-deep py-3 rounded-2xl"
                   >
                     {t.buttons.save}
                   </button>
@@ -656,15 +728,15 @@ export default function Dashboard() {
 
           {/* AUTH MODAL */}
           {isAuthOpen && (
-            <div className="fixed inset-0 bg-black/80 flex items-center justify-center">
-              <div className="relative bg-[#0b1220] border border-white/10 rounded-2xl p-6 w-96">
+            <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50">
+              <div className="relative bg-slate-950/95 border border-white/10 rounded-3xl p-6 w-full max-w-md sm:w-96 shadow-2xl backdrop-blur-md">
 
                 <button
                   onClick={() => {
                     setIsAuthOpen(false);
                     setAuthForm({ email: "", name: "", surname: "", password: "" });
                   }}
-                  className="absolute top-3 right-3 text-gray-400 hover:text-red-400"
+                  className="absolute top-3 right-3 text-gray-400 bg-white/5 rounded-full p-2 hover:bg-white/10 transition"
                 >
                   ✕
                 </button>
@@ -674,7 +746,7 @@ export default function Dashboard() {
                 </h2>
 
                 {/* MODE TOGGLE */}
-                <div className="w-full p-1 bg-white/5 border border-white/10 rounded-xl flex relative mb-4">
+                <div className="w-full p-1 bg-white/5 border border-white/10 rounded-xl flex relative mb-4 overflow-hidden">
                   
                   <div
                     className={`absolute top-1 bottom-1 w-1/2 rounded-lg transition-all duration-300
@@ -687,8 +759,8 @@ export default function Dashboard() {
                       setAuthMode("login");
                       setAuthForm({ email: "", name: "", surname: "", password: "" });
                     }}
-                    className={`relative z-10 w-1/2 py-2 text-sm font-medium transition
-                      ${authMode === "login" ? "text-blue-400" : "text-gray-400 hover:text-white"}`}
+                    className={`relative z-10 w-1/2 py-2 text-sm font-medium rounded-xl transition text-center
+                      ${authMode === "login" ? "bg-white/10 text-blue-400" : "text-gray-400 hover:text-white"}`}
                   >
                     {t.modal.login}
                   </button>
@@ -699,8 +771,8 @@ export default function Dashboard() {
                       setAuthMode("register");
                       setAuthForm({ email: "", name: "", surname: "", password: "" });
                     }}
-                    className={`relative z-10 w-1/2 py-2 text-sm font-medium transition
-                      ${authMode === "register" ? "text-purple-400" : "text-gray-400 hover:text-white"}`}
+                    className={`relative z-10 w-1/2 py-2 text-sm font-medium rounded-xl transition text-center
+                      ${authMode === "register" ? "bg-white/10 text-purple-400" : "text-gray-400 hover:text-white"}`}
                   >
                     {t.modal.register}
                   </button>
@@ -750,7 +822,7 @@ export default function Dashboard() {
 
                   <button
                     onClick={handleAuthSubmit}
-                    className="w-full bg-gradient-to-r from-cyan-400 to-blue-500 py-2 rounded-xl font-medium"
+                    className="w-full inline-flex items-center justify-center gap-2 min-h-[46px] bg-gradient-to-r from-accent-orange to-accent-deep py-3 rounded-2xl font-medium border border-white/10"
                   >
                     {authMode === "login" ? t.buttons.submit : t.buttons.submit}
                   </button>
@@ -762,12 +834,12 @@ export default function Dashboard() {
 
           {/* EDIT PROFILE MODAL */}
           {isEditOpen && (
-            <div className="fixed inset-0 bg-black/80 flex items-center justify-center">
-              <div className="relative bg-[#0b1220] border border-white/10 rounded-2xl p-6 w-96">
+            <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50">
+              <div className="relative bg-slate-950/95 border border-white/10 rounded-3xl p-6 w-full max-w-md sm:w-96 shadow-2xl backdrop-blur-md">
 
                 <button
                   onClick={() => setIsEditOpen(false)}
-                  className="absolute top-3 right-3 text-gray-400 hover:text-red-400"
+                  className="absolute top-3 right-3 text-gray-400 bg-white/5 rounded-full p-2 hover:bg-white/10 transition"
                 >
                   ✕
                 </button>
@@ -815,7 +887,7 @@ export default function Dashboard() {
                   <div className="flex gap-2 pt-2">
                     <button
                       onClick={handleSaveProfile}
-                      className="flex-1 bg-gradient-to-r from-emerald-400 to-cyan-500 py-2 rounded-xl font-medium"
+                      className="flex-1 bg-gradient-to-r from-accent-orange to-accent-deep py-2 rounded-xl font-medium border border-white/10"
                     >
                       {t.buttons.save}
                     </button>

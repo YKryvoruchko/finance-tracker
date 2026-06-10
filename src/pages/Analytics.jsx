@@ -1,6 +1,6 @@
 import MainLayout from "../layouts/MainLayout";
 import { translations } from "../data/translations";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   BarChart,
   Bar,
@@ -80,6 +80,25 @@ export default function Analytics() {
     };
   });
 
+  // Monthly income / expense trend
+  const incomeExpenseTrendData = barChartData.map((item) => ({
+    ...item,
+    income: item.income,
+    expense: item.expense,
+  }));
+
+  // Daily transaction volume
+  const dailyVolumeData = Object.entries(
+    transactions.reduce((acc, t) => {
+      const date = t.date || "Unknown";
+      acc[date] = acc[date] || { date, count: 0 };
+      acc[date].count += 1;
+      return acc;
+    }, {})
+  )
+    .map(([_, value]) => value)
+    .sort((a, b) => new Date(a.date) - new Date(b.date));
+
   // Statistics
   const totalIncome = transactions
     .filter((t) => t.type === "income")
@@ -98,19 +117,19 @@ export default function Analytics() {
 
   return (
     <MainLayout>
-      <div className="p-8 text-white min-h-screen bg-[#0b1220]">
-        <div className="max-w-7xl mx-auto">
-          <h1 className="text-3xl font-bold mb-2">📊 Analytics</h1>
-          <p className="text-gray-400 mb-8">Detailed analytics and statistics</p>
+      <div className="p-8 text-white min-h-screen bg-panel">
+        <div className="w-full mx-auto">
+          <h1 className="text-3xl font-bold mb-2">📊 {t.nav.analytics}</h1>
+          <p className="text-gray-400 mb-8">{t.pages.analyticsSubtitle}</p>
 
           {/* STATISTICS CARDS */}
-          <div className="grid grid-cols-4 gap-4 mb-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
             <div className="bg-gradient-to-br from-green-500/10 to-green-500/5 border border-green-500/20 rounded-2xl p-6">
-              <p className="text-green-400 text-sm mb-2">Total Income</p>
+              <p className="text-green-400 text-sm mb-2">{t.stats.totalIncome}</p>
               <p className="text-3xl font-bold text-green-400">+{totalIncome.toFixed(2)} €</p>
             </div>
             <div className="bg-gradient-to-br from-red-500/10 to-red-500/5 border border-red-500/20 rounded-2xl p-6">
-              <p className="text-red-400 text-sm mb-2">Total Expenses</p>
+              <p className="text-red-400 text-sm mb-2">{t.stats.totalExpenses}</p>
               <p className="text-3xl font-bold text-red-400">-{totalExpense.toFixed(2)} €</p>
             </div>
             <div className={`bg-gradient-to-br border rounded-2xl p-6 ${
@@ -119,7 +138,7 @@ export default function Analytics() {
                 : "from-red-500/10 to-red-500/5 border-red-500/20"
             }`}>
               <p className={totalBalance >= 0 ? "text-blue-400 text-sm mb-2" : "text-red-400 text-sm mb-2"}>
-                Total Balance
+                {t.stats.totalBalance}
               </p>
               <p className={`text-3xl font-bold ${
                 totalBalance >= 0 ? "text-blue-400" : "text-red-400"
@@ -128,41 +147,41 @@ export default function Analytics() {
               </p>
             </div>
             <div className="bg-gradient-to-br from-orange-500/10 to-orange-500/5 border border-orange-500/20 rounded-2xl p-6">
-              <p className="text-orange-400 text-sm mb-2">Avg Transaction</p>
+              <p className="text-orange-400 text-sm mb-2">{t.stats.avgTransaction}</p>
               <p className="text-3xl font-bold text-orange-400">{avgExpense} €</p>
             </div>
           </div>
 
           {/* MONTHLY COMPARISON CHART */}
           <div className="bg-white/5 border border-white/10 rounded-2xl p-6 mb-8">
-            <h2 className="text-xl font-bold mb-4">📈 Monthly Income vs Expenses</h2>
+            <h2 className="text-xl font-bold mb-4">📈 {t.analytics.monthlyComparison}</h2>
             {barChartData.length > 0 ? (
               <div className="h-96">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={barChartData}>
+                  <BarChart data={barChartData} margin={{ top: 20, right: 20, left: 0, bottom: 20 }} barCategoryGap="25%">
                     <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                    <XAxis dataKey="month" stroke="#94a3b8" />
+                    <XAxis dataKey="month" stroke="#94a3b8" interval={0} tick={{ fontSize: 12 }} angle={-20} textAnchor="end" />
                     <YAxis stroke="#94a3b8" />
                     <Tooltip
                       contentStyle={{ backgroundColor: "#0f172a", border: "1px solid #334155" }}
                       labelStyle={{ color: "#fff" }}
                     />
                     <Legend />
-                    <Bar dataKey="income" fill="#22c55e" name="Income" />
-                    <Bar dataKey="expense" fill="#ef4444" name="Expenses" />
-                    <Bar dataKey="balance" fill="#38bdf8" name="Balance" />
+                    <Bar dataKey="income" fill="#22c55e" name={t.stats.totalIncome} />
+                    <Bar dataKey="expense" fill="#ef4444" name={t.stats.totalExpenses} />
+                    <Bar dataKey="balance" fill="#38bdf8" name={t.stats.totalBalance} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             ) : (
-              <p className="text-gray-400 text-center py-8">No data available</p>
+              <p className="text-gray-400 text-center py-8">{t.analytics.noData}</p>
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-8 mb-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
             {/* CATEGORY BREAKDOWN PIE CHART */}
             <div className="bg-white/5 border border-white/10 rounded-2xl p-6">
-              <h2 className="text-xl font-bold mb-4">🥧 Expenses by Category</h2>
+              <h2 className="text-xl font-bold mb-4">🥧 {t.charts.expensesByCategory}</h2>
               {pieChartData.length > 0 ? (
                 <div className="h-80">
                   <ResponsiveContainer width="100%" height="100%">
@@ -172,7 +191,7 @@ export default function Analytics() {
                         cx="50%"
                         cy="50%"
                         labelLine={false}
-                        label={({ name, value }) => `${name}: ${value}€`}
+                        label={false}
                         outerRadius={100}
                         fill="#8884d8"
                         dataKey="value"
@@ -192,13 +211,13 @@ export default function Analytics() {
                   </ResponsiveContainer>
                 </div>
               ) : (
-                <p className="text-gray-400 text-center py-8">No expense data</p>
+                <p className="text-gray-400 text-center py-8">{t.analytics.noExpenseData}</p>
               )}
             </div>
 
             {/* CATEGORY TABLE */}
             <div className="bg-white/5 border border-white/10 rounded-2xl p-6">
-              <h2 className="text-xl font-bold mb-4">📊 Category Details</h2>
+              <h2 className="text-xl font-bold mb-4">📊 {t.analytics.categoryDetails}</h2>
               <div className="space-y-2 max-h-80 overflow-y-auto">
                 {pieChartData.length > 0 ? (
                   pieChartData
@@ -219,21 +238,69 @@ export default function Analytics() {
                       </div>
                     ))
                 ) : (
-                  <p className="text-gray-400">No categories</p>
+                  <p className="text-gray-400">{t.analytics.noData}</p>
                 )}
               </div>
             </div>
           </div>
 
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+            <div className="bg-white/5 border border-white/10 rounded-2xl p-6">
+              <h2 className="text-xl font-bold mb-4">📈 {t.analytics.incomeVsExpenseTrend}</h2>
+              {incomeExpenseTrendData.length > 0 ? (
+                <div className="h-80">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={incomeExpenseTrendData} margin={{ top: 20, right: 20, left: 0, bottom: 20 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                      <XAxis dataKey="month" stroke="#94a3b8" interval={0} tick={{ fontSize: 12 }} angle={-20} textAnchor="end" />
+                      <YAxis stroke="#94a3b8" />
+                      <Tooltip
+                        contentStyle={{ backgroundColor: "#0f172a", border: "1px solid #334155" }}
+                        labelStyle={{ color: "#fff" }}
+                      />
+                      <Legend />
+                      <Line type="monotone" dataKey="income" stroke="#22c55e" strokeWidth={2} />
+                      <Line type="monotone" dataKey="expense" stroke="#ef4444" strokeWidth={2} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <p className="text-gray-400 text-center py-8">{t.analytics.noData}</p>
+              )}
+            </div>
+
+            <div className="bg-white/5 border border-white/10 rounded-2xl p-6">
+              <h2 className="text-xl font-bold mb-4">📊 {t.analytics.dailyVolume}</h2>
+              {dailyVolumeData.length > 0 ? (
+                <div className="h-80">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={dailyVolumeData} margin={{ top: 20, right: 20, left: 0, bottom: 20 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                      <XAxis dataKey="date" stroke="#94a3b8" interval={0} tick={{ fontSize: 12 }} angle={-20} textAnchor="end" />
+                      <YAxis stroke="#94a3b8" />
+                      <Tooltip
+                        contentStyle={{ backgroundColor: "#0f172a", border: "1px solid #334155" }}
+                        labelStyle={{ color: "#fff" }}
+                      />
+                      <Bar dataKey="count" fill="#38bdf8" name={t.transactions.title} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <p className="text-gray-400 text-center py-8">{t.analytics.noData}</p>
+              )}
+            </div>
+          </div>
+
           {/* BALANCE TREND CHART */}
           <div className="bg-white/5 border border-white/10 rounded-2xl p-6">
-            <h2 className="text-xl font-bold mb-4">📉 Balance Trend Over Time</h2>
+            <h2 className="text-xl font-bold mb-4">📉 {t.analytics.balanceTrend}</h2>
             {lineChartData.length > 0 ? (
               <div className="h-96">
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={lineChartData}>
+                  <LineChart data={lineChartData} margin={{ top: 20, right: 20, left: 0, bottom: 20 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                    <XAxis dataKey="date" stroke="#94a3b8" />
+                    <XAxis dataKey="date" stroke="#94a3b8" interval={0} tick={{ fontSize: 12 }} angle={-20} textAnchor="end" />
                     <YAxis stroke="#94a3b8" />
                     <Tooltip
                       contentStyle={{ backgroundColor: "#0f172a", border: "1px solid #334155" }}
@@ -245,13 +312,13 @@ export default function Analytics() {
                       stroke="#38bdf8"
                       strokeWidth={3}
                       dot={false}
-                      name="Balance"
+                      name={t.stats.totalBalance}
                     />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
             ) : (
-              <p className="text-gray-400 text-center py-8">No data available</p>
+              <p className="text-gray-400 text-center py-8">{t.analytics.noData}</p>
             )}
           </div>
         </div>
